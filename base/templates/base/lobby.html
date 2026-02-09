@@ -1,0 +1,210 @@
+{% extends 'base/main.html' %}
+{% load static %}
+{% block content %}
+
+<main
+    class="min-h-screen bg-slate-900 text-white flex flex-col items-center justify-center p-4 relative overflow-hidden">
+
+    <!-- Background Elements -->
+    <div class="absolute top-0 left-0 w-full h-full overflow-hidden z-0 pointer-events-none">
+        <div
+            class="absolute top-[-10%] left-[-10%] w-96 h-96 bg-indigo-600 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob">
+        </div>
+        <div
+            class="absolute top-[-10%] right-[-10%] w-96 h-96 bg-purple-600 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000">
+        </div>
+        <div
+            class="absolute bottom-[-20%] left-[20%] w-96 h-96 bg-pink-600 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000">
+        </div>
+    </div>
+
+    <div class="z-10 w-full max-w-6xl flex flex-col md:flex-row gap-8 items-start justify-center">
+
+        <!-- Left Side: Welcome & Form -->
+        <section class="w-full md:w-1/3 flex flex-col gap-6">
+            <div class="text-center md:text-left">
+                <div class="flex items-center justify-center md:justify-start gap-3 mb-2">
+                    <img src="{% static 'images/chat-icon2.jpg' %}" class="w-10 h-10 rounded-full shadow-lg" alt="Logo">
+                    <h1
+                        class="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-purple-400">
+                        MyChat</h1>
+                </div>
+                <p class="text-slate-400 text-sm">Connect with friends in real-time. Create a room or join an active one
+                    instantly.</p>
+            </div>
+
+            <div class="bg-white/5 backdrop-blur-lg border border-white/10 rounded-2xl p-6 shadow-xl">
+                <form id="form" class="flex flex-col gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1 uppercase tracking-wider">Room
+                            Name</label>
+                        <input type="text" name="room" placeholder="e.g. GAMING"
+                            class="w-full bg-slate-800/50 border border-slate-700 rounded-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all uppercase"
+                            required />
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1 uppercase tracking-wider">Your
+                            Name</label>
+                        <input type="text" name="username" placeholder="e.g. ALEX"
+                            class="w-full bg-slate-800/50 border border-slate-700 rounded-lg px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all uppercase"
+                            required />
+                    </div>
+
+                    <button type="submit"
+                        class="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold py-3 rounded-lg shadow-lg transform transition hover:-translate-y-0.5 active:translate-y-0">
+                        Join Room
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Right Side: Active Rooms -->
+        <section class="w-full md:w-2/3">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-semibold text-white">Active Rooms</h3>
+                <span
+                    class="px-3 py-1 bg-indigo-500/20 text-indigo-300 text-xs rounded-full border border-indigo-500/30"
+                    id="room-count-badge">0 Active</span>
+            </div>
+
+            <div id="room-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Rooms will be populated here via JS -->
+                <div
+                    class="col-span-full text-center py-12 text-slate-500 bg-white/5 rounded-xl border border-white/5 border-dashed">
+                    <p>Loading active rooms...</p>
+                </div>
+            </div>
+        </section>
+    </div>
+
+</main>
+
+<script type="text/javascript">
+    let form = document.getElementById('form')
+
+    let handelSubmit = async (e) => {
+        e.preventDefault()
+
+        let room = e.target.room.value.toUpperCase()
+        let name = e.target.username.value.toUpperCase()
+
+        let response = await fetch(`/get_token/?channel=${room}`)
+        let data = await response.json()
+
+        let UID = data.uid
+        let token = data.token
+
+        sessionStorage.setItem('UID', UID)
+        sessionStorage.setItem('token', token)
+        sessionStorage.setItem('room', room)
+        sessionStorage.setItem('name', name)
+
+        window.open('/room/', '_self')
+    }
+
+    let joinRoom = (roomName) => {
+        form.room.value = roomName
+        form.username.focus()
+    }
+
+    form.addEventListener('submit', handelSubmit)
+
+    // Polling logic
+    const roomList = document.getElementById('room-list');
+    const roomCountBadge = document.getElementById('room-count-badge');
+
+    const fetchRooms = async () => {
+        try {
+            const response = await fetch('/get_rooms/');
+            const rooms = await response.json();
+
+            roomList.innerHTML = ''; // Clear current list
+            roomCountBadge.innerText = `${rooms.length} Active`;
+
+            if (rooms.length === 0) {
+                roomList.innerHTML = `
+                    <div class="col-span-full text-center py-12 text-slate-500 bg-white/5 rounded-xl border border-white/5 border-dashed">
+                        <p>No active rooms found.</p>
+                        <p class="text-sm mt-2">Create one to get started!</p>
+                    </div>
+                `;
+            } else {
+                rooms.forEach(room => {
+                    // Random gradient for room avatar
+                    const gradients = [
+                        'from-pink-500 to-rose-500',
+                        'from-indigo-500 to-blue-500',
+                        'from-emerald-500 to-teal-500',
+                        'from-orange-500 to-amber-500'
+                    ];
+                    const randomGradient = gradients[Math.floor(Math.random() * gradients.length)];
+
+                    const roomCard = `
+                        <div class="group bg-slate-800/50 hover:bg-slate-800 border border-white/5 hover:border-indigo-500/50 rounded-xl p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-indigo-500/10 flex flex-col justify-between h-full">
+                            <div>
+                                <div class="flex items-center justify-between mb-3">
+                                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br ${randomGradient} flex items-center justify-center text-white font-bold text-lg shadow-lg">
+                                        ${room.room_name.charAt(0)}
+                                    </div>
+                                    <span class="text-xs font-medium text-slate-400 bg-slate-900/50 px-2 py-1 rounded-md border border-white/5">
+                                        ${room.count} <span class="text-slate-500">Users</span>
+                                    </span>
+                                </div>
+                                <h3 class="text-lg font-bold text-white mb-1 truncate" title="${room.room_name}">${room.room_name}</h3>
+                                <p class="text-xs text-slate-400">Video Chat Room</p>
+                            </div>
+                            
+                            <button onclick="joinRoom('${room.room_name}')" class="mt-4 w-full py-2 bg-white/5 hover:bg-indigo-600 text-indigo-300 hover:text-white text-sm font-medium rounded-lg transition-colors border border-white/5 hover:border-transparent">
+                                Join Now
+                            </button>
+                        </div>
+                    `;
+                    roomList.insertAdjacentHTML('beforeend', roomCard);
+                });
+            }
+        } catch (error) {
+            console.error('Error fetching rooms:', error);
+        }
+    };
+
+    // Initial fetch
+    fetchRooms();
+
+    // Poll every 2 seconds
+    setInterval(fetchRooms, 2000);
+
+</script>
+
+<style>
+    @keyframes blob {
+        0% {
+            transform: translate(0px, 0px) scale(1);
+        }
+
+        33% {
+            transform: translate(30px, -50px) scale(1.1);
+        }
+
+        66% {
+            transform: translate(-20px, 20px) scale(0.9);
+        }
+
+        100% {
+            transform: translate(0px, 0px) scale(1);
+        }
+    }
+
+    .animate-blob {
+        animation: blob 7s infinite;
+    }
+
+    .animation-delay-2000 {
+        animation-delay: 2s;
+    }
+
+    .animation-delay-4000 {
+        animation-delay: 4s;
+    }
+</style>
+{% endblock content %}

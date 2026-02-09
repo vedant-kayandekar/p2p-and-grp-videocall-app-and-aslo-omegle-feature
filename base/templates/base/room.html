@@ -1,0 +1,82 @@
+{% extends 'base/main.html' %}
+{% load static %}
+{% block content %}
+
+<main>
+    <section id="room-name-wrapper">
+        <p>Room Name: <span id="room-name"></span></p>
+    </section>
+
+    <!-- <div id="video-streams">
+            </div> -->
+    <section id="video-streams"></section>
+
+    <section id="controls-wrapper">
+        <div class="icon-wrapper">
+            <img class="control-icon" id="mic-btn" src="{% static 'images/microphone.svg' %}" />
+        </div>
+
+        <div class="icon-wrapper">
+            <img class="control-icon" id="camera-btn" src="{% static 'images/video.svg' %}" />
+        </div>
+
+        <div class="icon-wrapper">
+            <img class="control-icon" id="leave-btn" src="{% static 'images/leave.svg' %}" />
+        </div>
+
+        <div class="icon-wrapper" onclick="swipeRoom()">
+            <img class="control-icon" src="{% static 'images/chat-icon2.jpg' %}"
+                style="border-radius: 50%; width: 54px; height: 54px; object-fit: cover; padding: 0;"
+                title="Next Room" />
+        </div>
+    </section>
+</main>
+<script type="text/javascript" src="{% static 'assets/AgoraRTC_N-4.22.0.js' %}"></script>
+<script type="text/javascript" src="{% static 'js/streams.js' %}"></script>
+<script>
+    let swipeRoom = async () => {
+        let currentRoom = sessionStorage.getItem('room')
+        let name = sessionStorage.getItem('name')
+
+        // Add timestamp to prevent caching
+        let response = await fetch(`/get_rooms/?_=${new Date().getTime()}`)
+        let rooms = await response.json()
+
+        // Filter out current room
+        let availableRooms = rooms.filter(room => room.room_name !== currentRoom)
+
+        if (availableRooms.length > 0) {
+            let randomRoom = availableRooms[Math.floor(Math.random() * availableRooms.length)]
+
+            // 1. Get new token for the new room
+            let tokenResponse = await fetch(`/get_token/?channel=${randomRoom.room_name}`)
+            let tokenData = await tokenResponse.json()
+
+            // 2. Update Session Storage (Critical for streams.js)
+            sessionStorage.setItem('token', tokenData.token)
+            sessionStorage.setItem('room', randomRoom.room_name)
+            sessionStorage.setItem('UID', tokenData.uid)
+
+            // 3. Redirect to re-initialize streams.js
+            // We use the global leave function to clean up the OLD room first
+            // The redirect URL can just be /room/ since streams.js reads from sessionStorage
+            let redirectUrl = '/room/'
+
+            try {
+                if (window.leaveAndRemoveLocalStream) {
+                    await window.leaveAndRemoveLocalStream(redirectUrl)
+                } else {
+                    window.open(redirectUrl, '_self')
+                }
+            } catch (err) {
+                console.error("Error calling leaveAndRemoveLocalStream:", err)
+                window.open(redirectUrl, '_self')
+            }
+
+        } else {
+            alert('No other active rooms available!')
+        }
+    }
+</script>
+
+{% endblock content %}
